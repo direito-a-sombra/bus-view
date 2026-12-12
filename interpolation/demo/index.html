@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Sun Distance Interpolator Demo</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 800px; margin: 2rem auto; padding: 0 1rem; }
+    .panel { border: 1px solid #ddd; border-radius: 8px; padding: 1rem; margin: 1rem 0; }
+    .panel h3 { margin-top: 0; }
+    label { display: block; margin: 0.5rem 0; }
+    input[type="number"] { width: 80px; padding: 0.3rem; }
+    button { padding: 0.5rem 1rem; background: #0066cc; color: white; border: none; border-radius: 4px; cursor: pointer; }
+    button:hover { background: #0052a3; }
+    .result { background: #f5f5f5; padding: 1rem; border-radius: 4px; font-family: monospace; white-space: pre-wrap; }
+    .status { padding: 0.5rem; border-radius: 4px; margin: 0.5rem 0; }
+    .status.loading { background: #fff3cd; color: #856404; }
+    .status.ready { background: #d4edda; color: #155724; }
+    .status.error { background: #f8d7da; color: #721c24; }
+  </style>
+</head>
+<body>
+  <h1>☀️ Sun Distance Spatial-Temporal Interpolator</h1>
+  <p>Predicts sun distance (meters) at any (longitude, latitude, hour) in Fortaleza using IDW on per-hexagon spline models.</p>
+
+  <div class="panel">
+    <h3>Load Model</h3>
+    <button id="loadBtn">Load Predios Model</button>
+    <div id="loadStatus" class="status"></div>
+    <div id="modelInfo" class="result" style="display:none;"></div>
+  </div>
+
+  <div class="panel" style="display:none;" id="predictPanel">
+    <h3>Query Sun Distance</h3>
+    <label>Longitude: <input type="number" step="0.000001" id="lon" value="-38.55" /></label>
+    <label>Latitude: <input type="number" step="0.000001" id="lat" value="-3.75" /></label>
+    <label>Hour (7-15): <input type="number" step="0.25" min="7" max="15" id="hour" value="11" /></label>
+    <label>k (neighbors): <input type="number" min="1" max="20" id="k" value="6" /></label>
+    <label>Power: <input type="number" step="0.1" min="0.5" max="5" id="power" value="2.0" /></label>
+    <button id="predictBtn">Predict</button>
+    <div id="predictStatus" class="status"></div>
+    <div id="predictResult" class="result" style="display:none;"></div>
+  </div>
+
+  <div class="panel" style="display:none;" id="batchPanel">
+    <h3>Batch Query (multiple points)</h3>
+    <button id="batchBtn">Run Demo Queries</button>
+    <div id="batchResult" class="result" style="display:none;"></div>
+  </div>
+
+  <script type="module">
+    import { SunDistanceInterpolator } from './sun-distance-interpolator.js';
+
+    let interpolator = null;
+
+    async function loadModel() {
+      const status = document.getElementById('loadStatus');
+      const btn = document.getElementById('loadBtn');
+
+      status.className = 'status loading';
+      status.textContent = 'Loading model...';
+      btn.disabled = true;
+
+      try {
+        interpolator = await SunDistanceInterpolator.load({
+          coeffsUrl: '../models/spline_coeffs_predios.json',
+          centroidsUrl: '../models/hex_centroids.json'
+        });
+
+        status.className = 'status ready';
+        status.textContent = `Loaded ${interpolator.getLocationCount()} locations (${interpolator.getVariant()})`;
+
+        document.getElementById('modelInfo').style.display = 'block';
+        document.getElementById('modelInfo').textContent = JSON.stringify({
+          variant: interpolator.getVariant(),
+          locations: interpolator.getLocationCount(),
+          bounds: interpolator.getBounds(),
+          solarNoon: interpolator.solarNoon,
+          trainingHours: interpolator.metadata.known_hours
+        }, null, 2);
+
+        document.getElementById('predictPanel').style.display = 'block';
+        document.getElementById('batchPanel').style.display = 'block';
+      } catch (err) {
+        status.className = 'status error';
+        status.textContent = `Error: ${err.message}`;
+        console.error(err);
+      } finally {
+        btn.disabled = false;
+      }
+    }
+    document.getElementById("loadBtn").addEventListener("click", loadModel);
+    document.getElementById("predictBtn").addEventListener("click", predict);
+    document.getElementById("batchBtn").addEventListener("click", runBatchDemo);
+
+    function predict() {
+      if (!interpolator) return;
+
+      const lon = parseFloat(document.getElementById('lon').value);
+      const lat = parseFloat(document.getElementById('lat').value);
+      const hour = parseFloat(document.getElementById('hour').value);
+      const k = parseInt(document.getElementById('k').value);
+      const power = parseFloat(document.getElementById('power').value);
+
+      const status = document.getElementById('predictStatus');
+      const result = document.getElementById('predictResult');
+
+      status.className = 'status loading';
+      status.textContent = 'Predicting...';
+      result.style.display = 'none';
+
+      try {
+        interpolator.setParams(k, power);
+        const { distance, uncertainty } = interpolator.predict(lon, lat, hour);
+
+        status.className = 'status ready';
+        status.textContent = 'Done';
+
+        result.style.display = 'block';
+        result.textContent = JSON.stringify({
+          query: { lon, lat, hour },
+          params: { k, power },
+          distance_m: distance.toFixed(1),
+          uncertainty_m: uncertainty.toFixed(1),
+          distance_km: (distance / 1000).toFixed(3)
+        }, null, 2);
+      } catch (err) {
+        status.className = 'status error';
+        status.textContent = `Error: ${err.message}`;
+      }
+    }
+
+    async function runBatchDemo() {
+      if (!interpolator) return;
+
+      const result = document.getElementById('batchResult');
+      result.style.display = 'block';
+      result.textContent = 'Running batch queries...';
+
+      const demoPoints = [
+        { name: 'RODOLFO TEÓFILO (center)', lon: -38.552015, lat: -3.751005, hour: 11 },
+        { name: 'COCÓ (center)', lon: -38.477633, lat: -3.757295, hour: 11 },
+        { name: 'Midpoint 0-100', lon: -38.514824, lat: -3.754150, hour: 11 },
+        { name: 'Edge of city', lon: -38.62, lat: -3.85, hour: 11 },
+        { name: 'Same midpoint, 9h', lon: -38.514824, lat: -3.754150, hour: 9 },
+        { name: 'Same midpoint, 15h', lon: -38.514824, lat: -3.754150, hour: 15 },
+      ];
+
+      const results = interpolator.predictBatch(demoPoints);
+
+      const output = demoPoints.map((p, i) => ({
+        name: p.name,
+        lon: p.lon,
+        lat: p.lat,
+        hour: p.hour,
+        distance_m: results[i].distance.toFixed(1),
+        uncertainty_m: results[i].uncertainty.toFixed(1),
+        distance_km: (results[i].distance / 1000).toFixed(3)
+      }));
+
+      result.textContent = JSON.stringify(output, null, 2);
+    }
+  </script>
+</body>
+</html>

@@ -10,3 +10,5 @@ runs/*
 bus-view.yaml
 yolo*.pt
 lightning_logs/*
+*.copy.json
+*.copy.geojson

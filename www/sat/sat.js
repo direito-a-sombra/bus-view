@@ -46,13 +46,12 @@ const scalers = {
 };
 
 const filterProps = [
-  // { name: "pop_total_old", label: "population (count)", scaler: scalers.sqrt },
   { name: "populacao_total", label: "population (count)", scaler: scalers.sqrt },
+  // { name: "SM_LOG", label: "income (minimum wage)", scaler: scalers.linear },
+  { name: "renda_media", label: "average income (R$)", scaler: scalers.sqrt },
   { name: "vegetation_pct", label: "vegetation (%)", scaler: scalers.sqrt },
-  { name: "SM_LOG", label: "income (minimum wage)", scaler: scalers.linear },
-  // { name: "renda_media", label: "renda_media", scaler: scalers.sqrt },
-  { name: "numero_paradas", label: "numero_paradas", scaler: scalers.linear },
-  { name: "predios_11h_dist_sol_m", label: "predios_11h_dist_sol_m", scaler: scalers.linear },
+  { name: "numero_paradas", label: "bus stops (count)", scaler: scalers.linear },
+  { name: "distancia_m", label: "15-minute distance to bus stop (m)", scaler: scalers.linear },
 ];
 
 document.addEventListener("DOMContentLoaded", async () => {
@@ -69,17 +68,21 @@ document.addEventListener("DOMContentLoaded", async () => {
   }).addTo(map);
 
   filterProps.forEach(p => {
-    const but = document.createElement("button");
-    but.classList.add("menu-button");
-    but.innerHTML = p.label;
+    const buttEl = document.createElement("button");
+    buttEl.classList.add("menu-button");
+    buttEl.innerHTML = p.label;
 
-    but.addEventListener("click", () => {
+    buttEl.addEventListener("click", () => {
       geoJsonLayer?.remove();
       geoJsonLayer = L.geoJSON(geoData.features, { style: styleFeature(geoData.features, p) });
       geoJsonLayer.addTo(map);
     });
-    document.querySelector("#menu").appendChild(but);
+    document.querySelector("#menu").appendChild(buttEl);
   });
+
+  // TODO: add button for predios_dist_sol_m
+  // TODO: add button for predios_arvores_dist_sol_m
+  // TODO: add time picker for dist_sol_m buttons
 
   document.querySelector("#menu").querySelector("button").click();
 });
