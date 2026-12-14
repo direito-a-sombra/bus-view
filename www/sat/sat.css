@@ -44,11 +44,13 @@
   gap: 0 12px;
 }
 .menu-sliders.disabled {
-  display: none;
+  pointer-events: none;
+  user-select: none;
+  opacity: 0;
 }
 
 .time-slider {
-  width: 80%;
+  width: 60%;
 }
 
 .time-display {
@@ -63,4 +65,9 @@
   display: block;
   padding: 6px 16px;
   cursor: pointer;
+}
+
+.menu .menu-button.selected {
+  pointer-events: none;
+  filter: brightness(0.8);
 }

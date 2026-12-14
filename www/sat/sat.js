@@ -21,12 +21,13 @@ function centerCoord(features) {
 // interpolateOranges(t)
 // interpolateYlOrBr(t)
 // interpolateYlOrBr(t)
-function styleFeature(features, prop) {
+function styleFilter(features, prop) {
   const colorInterpolator = d3.interpolateYlOrBr;
   const colorScaler = prop.scaler()
     .domain(d3.extent(features, d => d.properties[prop.name]))
     .interpolator(colorInterpolator)
-    .unknown(colorInterpolator(0));
+    .clamp(true)
+    .unknown("#dfdfdf");
 
   return (feature) => {
     return {
@@ -44,6 +45,34 @@ function applyPolynomial(x, coefs) {
   return coefs.reduceRight((sum, coef) => sum * x + coef, 0);
 }
 
+function styleInterpolation(time, prop) {
+  const colorInterpolator = d3.interpolateYlOrBr;
+  // const colorInterpolator = d3.interpolateLab("#edff00", "#222222");
+
+  const colorScaler = prop.scaler()
+    .domain([0.0, 1.0])
+    .interpolator(colorInterpolator)
+    .clamp(true)
+    .unknown("#dfdfdf");
+
+  return (feature) => {
+    let shadePct = null;
+
+    const distTotal = feature.properties["distancia_m"];
+    if (distTotal !== null) {
+      const coefs = feature.properties[prop.name];
+      const distSol = applyPolynomial(time, coefs);
+      shadePct = (distTotal - distSol) / distTotal;
+    }
+
+    return {
+      fillColor: colorScaler(shadePct),
+      fillOpacity: 0.7,
+      opacity: 0,
+    };
+  }
+}
+
 let geoJsonLayer;
 
 const scalers = {
@@ -55,21 +84,23 @@ const scalers = {
 const filterProps = [
   { name: "populacao_total", label: "population (count)", scaler: scalers.sqrt },
   { name: "SM_LOG", label: "income (minimum wage) (R$)", scaler: scalers.linear },
-  { name: "renda_media", label: "average income (R$)", scaler: scalers.sqrt },
+  // { name: "renda_media", label: "average income (R$)", scaler: scalers.sqrt },
   { name: "vegetation_pct", label: "vegetation (%)", scaler: scalers.sqrt },
   { name: "numero_paradas", label: "bus stops (count)", scaler: scalers.linear },
-  { name: "distancia_m", label: "15-minute paths to bus stop (m)", scaler: scalers.linear },
+  // { name: "distancia_m", label: "15-minute paths to bus stop (m)", scaler: scalers.linear },
 ];
 
 const interProps = [
-  { name: "predios_coefs_dist_sol_m", label: "15-minute paths to bus stop: building shade (m)", scaler: scalers.linear },
-  { name: "predios_arvores_coefs_dist_sol_m", label: "15-minute paths to bus stop: building+tree shade (m)", scaler: scalers.linear },
+  { name: "predios_arvores_coefs_dist_sol_m", label: "15-minute shade paths:<br>buildings+trees (%)", scaler: scalers.linear },
+  { name: "predios_coefs_dist_sol_m", label: "15-minute shade paths:<br>buildings only (%)", scaler: scalers.linear },
 ]
+let selInter = interProps[0];
+
+let selButton = null;
 
 document.addEventListener("DOMContentLoaded", async () => {
   const geoData = await fetchJson(GEOJSON_URL);
   const mapCenter = centerCoord(geoData.features);
-  console.log(geoData);
 
   const map = L.map("map").setView(mapCenter, 12);
 
@@ -86,9 +117,13 @@ document.addEventListener("DOMContentLoaded", async () => {
 
     buttEl.addEventListener("click", () => {
       geoJsonLayer?.remove();
-      geoJsonLayer = L.geoJSON(geoData.features, { style: styleFeature(geoData.features, p) });
+      geoJsonLayer = L.geoJSON(geoData.features, { style: styleFilter(geoData.features, p) });
       geoJsonLayer.addTo(map);
       document.querySelector("#menu-sliders").classList.add("disabled");
+
+      selButton?.classList.remove("selected");
+      buttEl.classList.add("selected");
+      selButton = buttEl;
     });
     document.querySelector("#menu-buttons").appendChild(buttEl);
   });
@@ -108,11 +143,15 @@ document.addEventListener("DOMContentLoaded", async () => {
       const timeFloat = getTimeFloat();
 
       geoJsonLayer?.remove();
-      // TODO: update map with interpolated values
-      // geoJsonLayer = L.geoJSON(geoData.features, { style: styleFilter(geoData.features, p) });
+      geoJsonLayer = L.geoJSON(geoData.features, { style: styleInterpolation(timeFloat, p) });
       geoJsonLayer.addTo(map);
 
       document.querySelector("#menu-sliders").classList.remove("disabled");
+      selInter = p;
+
+      selButton?.classList.remove("selected");
+      buttEl.classList.add("selected");
+      selButton = buttEl;
     });
     document.querySelector("#menu-buttons").appendChild(buttEl);
   });
@@ -127,6 +166,10 @@ document.addEventListener("DOMContentLoaded", async () => {
     const minutesStr = String(minutes).padStart(2, "0");
 
     document.querySelector("#time-display").value = `${hoursStr}:${minutesStr}`;
+
+    geoJsonLayer?.remove();
+    geoJsonLayer = L.geoJSON(geoData.features, { style: styleInterpolation(timeFloat, selInter) });
+    geoJsonLayer.addTo(map);
   });
 
   document.querySelector("#menu-buttons").querySelector("button").click();
