@@ -1,4 +1,4 @@
-const GEOJSON_URL = "https://direito-a-sombra.github.io/bus-view-satellites/data/sat_hex_sun.geojson";
+const GEOJSON_URL = "https://direito-a-sombra.github.io/bus-view-satellites/data/sat_hex_sun_pred.geojson";
 
 function fetchJson(url) {
   return fetch(url).then((res) => res.json());
@@ -37,6 +37,13 @@ function styleFeature(features, prop) {
   }
 }
 
+// Horner's method
+// Ax^4 + Bx^3 + Cx^2 + Dx + E
+//   = ((((0x + A)x + B)x + C)x + D)x + E
+function applyPolynomial(x, coefs) {
+  return coefs.reduceRight((sum, coef) => sum * x + coef, 0);
+}
+
 let geoJsonLayer;
 
 const scalers = {
@@ -47,12 +54,17 @@ const scalers = {
 
 const filterProps = [
   { name: "populacao_total", label: "population (count)", scaler: scalers.sqrt },
-  // { name: "SM_LOG", label: "income (minimum wage)", scaler: scalers.linear },
+  { name: "SM_LOG", label: "income (minimum wage) (R$)", scaler: scalers.linear },
   { name: "renda_media", label: "average income (R$)", scaler: scalers.sqrt },
   { name: "vegetation_pct", label: "vegetation (%)", scaler: scalers.sqrt },
   { name: "numero_paradas", label: "bus stops (count)", scaler: scalers.linear },
-  { name: "distancia_m", label: "15-minute distance to bus stop (m)", scaler: scalers.linear },
+  { name: "distancia_m", label: "15-minute paths to bus stop (m)", scaler: scalers.linear },
 ];
+
+const interProps = [
+  { name: "predios_coefs_dist_sol_m", label: "15-minute paths to bus stop: building shade (m)", scaler: scalers.linear },
+  { name: "predios_arvores_coefs_dist_sol_m", label: "15-minute paths to bus stop: building+tree shade (m)", scaler: scalers.linear },
+]
 
 document.addEventListener("DOMContentLoaded", async () => {
   const geoData = await fetchJson(GEOJSON_URL);
@@ -76,13 +88,46 @@ document.addEventListener("DOMContentLoaded", async () => {
       geoJsonLayer?.remove();
       geoJsonLayer = L.geoJSON(geoData.features, { style: styleFeature(geoData.features, p) });
       geoJsonLayer.addTo(map);
+      document.querySelector("#menu-sliders").classList.add("disabled");
     });
-    document.querySelector("#menu").appendChild(buttEl);
+    document.querySelector("#menu-buttons").appendChild(buttEl);
   });
 
-  // TODO: add button for predios_dist_sol_m
-  // TODO: add button for predios_arvores_dist_sol_m
-  // TODO: add time picker for dist_sol_m buttons
+  const timeSliderEl = document.querySelector("#time-slider");
+  const getTimeFloat = () => {
+    const factor = Math.round(parseFloat(timeSliderEl.getAttribute("min")) / 7);
+    return parseInt(timeSliderEl.value) / factor;
+  }
 
-  document.querySelector("#menu").querySelector("button").click();
+  interProps.forEach(p => {
+    const buttEl = document.createElement("button");
+    buttEl.classList.add("menu-button");
+    buttEl.innerHTML = p.label;
+
+    buttEl.addEventListener("click", () => {
+      const timeFloat = getTimeFloat();
+
+      geoJsonLayer?.remove();
+      // TODO: update map with interpolated values
+      // geoJsonLayer = L.geoJSON(geoData.features, { style: styleFilter(geoData.features, p) });
+      geoJsonLayer.addTo(map);
+
+      document.querySelector("#menu-sliders").classList.remove("disabled");
+    });
+    document.querySelector("#menu-buttons").appendChild(buttEl);
+  });
+
+  timeSliderEl.addEventListener("input", () => {
+    const timeFloat = getTimeFloat();
+
+    const hours = parseInt(timeFloat);
+    const minutes = Math.round((parseFloat(timeFloat) - hours) * 60);
+
+    const hoursStr = String(hours).padStart(2, "0");
+    const minutesStr = String(minutes).padStart(2, "0");
+
+    document.querySelector("#time-display").value = `${hoursStr}:${minutesStr}`;
+  });
+
+  document.querySelector("#menu-buttons").querySelector("button").click();
 });
