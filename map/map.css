@@ -1,0 +1,141 @@
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+:root {
+  --color-hl-0: #cdf400;
+  --color-hl-1: #34541f;
+  --color-hl-2: #222324;
+  --color-hl-3: #c9da2a;
+}
+
+/* MAP */
+.content {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-start;
+}
+
+.map {
+  flex: 1;
+}
+
+/* MENU */
+.menu-wrapper {
+  position: sticky;
+  top: 0;
+  z-index: 100;
+}
+
+.menu {
+  display: flex;
+  flex-direction: row;
+  justify-content: center;
+  padding: 6px 0;
+  margin: 18px 0;
+  gap: 0 12px;
+  background-color: #fff;
+}
+
+.toggle-button {
+  user-select: none;
+  cursor: pointer;
+  padding: 10px 18px;
+  border: 1px #444 solid;
+  border-radius: 2px;
+  background-color: #eee;
+  color: #222;
+}
+
+.toggle-button .toggle-input {
+  display: none;
+}
+
+.toggle-button .toggle-input + .toggle-label {
+  display: inline-block;
+}
+
+.toggle-button.person:has(.toggle-input:checked) {
+  background-color: var(--color-hl-0);
+}
+.toggle-button.tree:has(.toggle-input:checked) {
+  background-color: var(--color-hl-1);
+  color: #eee;
+}
+.toggle-button.bus_stop:has(.toggle-input:checked) {
+  background-color: var(--color-hl-2);
+  color: #eee;
+}
+.toggle-button.bus_sign:has(.toggle-input:checked) {
+  background-color: var(--color-hl-3);
+}
+
+/* IMAGE */
+.image-info-wrapper {
+  display: none;
+  flex-direction: column;
+  background-color: #fff;
+
+  position: fixed;
+  bottom: 0;
+  width: fit-content;
+  max-width: 45%;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 1000;
+  padding: 12px;
+  gap: 12px 0;
+  pointer-events: none;
+  user-select: none;
+}
+
+.image-info-wrapper.show {
+  display: flex;
+  pointer-events: initial;
+  user-select: initial;
+}
+
+.image-info-text {
+  font-family: serif;
+  font-size: 12px;
+}
+
+.image-wrapper {
+  position: relative;
+  width: 100%;
+  flex-shrink: 0;
+}
+
+.image {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1/1;
+}
+
+.image-boxes {
+  position: absolute;
+  top: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.image-boxes .box.person {
+  position: absolute;
+  border: 2px var(--color-hl-0) solid;
+}
+.image-boxes .box.tree {
+  position: absolute;
+  border: 2px var(--color-hl-1) solid;
+}
+.image-boxes .box.bus_stop {
+  position: absolute;
+  border: 2px var(--color-hl-2) solid;
+}
+.image-boxes .box.bus_sign {
+  position: absolute;
+  border: 2px var(--color-hl-3) solid;
+}
